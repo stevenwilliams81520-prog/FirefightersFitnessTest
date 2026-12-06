@@ -16,6 +16,9 @@ final class TestEngine: NSObject, ObservableObject {
     // Settings
     @Published var age: Int? { didSet { saveSettings(); pushConfig() } }
     @Published var height: StepHeight { didSet { saveSettings() } }
+    @Published var formula: MaxHRFormula { didSet { saveSettings(); pushConfig() } }
+    /// The VO₂max the user is aiming for (their service's pass mark).
+    @Published var standard: Double { didSet { saveSettings(); pushConfig() } }
 
     // Test state
     @Published var restHR: Int?
@@ -28,11 +31,11 @@ final class TestEngine: NSObject, ObservableObject {
     @Published var notice: String?
     @Published var watchStatus = "Checking for Apple Watch…"
 
-    var maxHR: Int? { age.map { Chester.maxHR(age: $0) } }
-    var stopHR: Int? { age.map { Chester.stopHR(age: $0) } }
+    var maxHR: Int? { age.map { Chester.maxHR(age: $0, formula: formula) } }
+    var stopHR: Int? { age.map { Chester.stopHR(age: $0, formula: formula) } }
     var result: Chester.Result? {
         guard let age else { return nil }
-        return Chester.estimate(age: age, height: height, stageHR: stageHR)
+        return Chester.estimate(age: age, height: height, stageHR: stageHR, formula: formula)
     }
 
     /// 0-based stage currently being stepped, or nil during the lead-in.
@@ -63,6 +66,9 @@ final class TestEngine: NSObject, ObservableObject {
         let savedAge = d.integer(forKey: "age")
         age = savedAge > 0 ? savedAge : nil
         height = StepHeight(rawValue: d.integer(forKey: "height")) ?? .cm30
+        formula = MaxHRFormula(rawValue: d.string(forKey: "formula") ?? "") ?? .classic
+        let savedStandard = d.double(forKey: "standard")
+        standard = savedStandard > 0 ? savedStandard : Chester.defaultStandard
         super.init()
         audioEngine.attach(player)
         audioEngine.connect(player, to: audioEngine.mainMixerNode, format: format)
@@ -77,6 +83,8 @@ final class TestEngine: NSObject, ObservableObject {
     private func saveSettings() {
         UserDefaults.standard.set(age ?? 0, forKey: "age")
         UserDefaults.standard.set(height.rawValue, forKey: "height")
+        UserDefaults.standard.set(formula.rawValue, forKey: "formula")
+        UserDefaults.standard.set(standard, forKey: "standard")
     }
 
     // MARK: - Running the test
@@ -267,6 +275,7 @@ final class TestEngine: NSObject, ObservableObject {
     private var config: [String: Any] {
         var ctx: [String: Any] = ["ready": age != nil, "sent": Date().timeIntervalSince1970]
         if let maxHR, let stopHR { ctx["maxHR"] = maxHR; ctx["stopHR"] = stopHR }
+        ctx["standard"] = standard
         return ctx
     }
 
@@ -303,6 +312,7 @@ final class TestEngine: NSObject, ObservableObject {
     private func sendResult() {
         var msg: [String: Any] = ["type": "result", "reason": endReason == .threshold ? "threshold" : "done"]
         if let r = result { msg["vo2"] = r.vo2max }
+        msg["standard"] = standard
         sendToWatch(msg, fallback: true)
     }
 
@@ -334,6 +344,7 @@ final class TestEngine: NSObject, ObservableObject {
             if phase == .running { finish(.stopped) }
             var reply: [String: Any] = ["ok": true]
             if phase == .finished, let r = result { reply["vo2"] = r.vo2max }
+            reply["standard"] = standard
             return reply
         case "config":
             return config

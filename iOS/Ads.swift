@@ -82,14 +82,24 @@ private struct BannerAdView: UIViewRepresentable {
 
     final class Coordinator: NSObject, BannerViewDelegate {
         private var loaded: Binding<Bool>
+        private var failures = 0
         init(loaded: Binding<Bool>) { self.loaded = loaded }
 
         func bannerViewDidReceiveAd(_ bannerView: BannerView) {
+            failures = 0
             DispatchQueue.main.async { self.loaded.wrappedValue = true }
         }
 
+        /// When Google has no advert to send (common for new apps), ask again a little later
+        /// instead of giving up until the screen is reopened: 30 s, 60 s, then every 2 minutes.
         func bannerView(_ bannerView: BannerView, didFailToReceiveAdWithError error: Error) {
+            failures += 1
+            let delay = min(120.0, 30.0 * pow(2.0, Double(failures - 1)))
             DispatchQueue.main.async { self.loaded.wrappedValue = false }
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak bannerView] in
+                guard let bannerView, bannerView.window != nil else { return }
+                bannerView.load(Request())
+            }
         }
     }
 }

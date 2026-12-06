@@ -99,9 +99,11 @@ struct DoneView: View {
                     Text(String(format: "%.1f", vo2))
                         .font(.system(size: 44, weight: .bold, design: .rounded))
                     Text("VO₂max ml/kg/min").font(.caption2).foregroundStyle(.secondary)
-                    Text(vo2 >= 42.3 ? "Meets 42.3 standard" : String(format: "%.1f below 42.3", 42.3 - vo2))
+                    let s = model.standard
+                    let mark = s.rounded() == s ? String(Int(s)) : String(format: "%.1f", s)
+                    Text(vo2 >= s ? "Pass: meets \(mark)" : String(format: "%.1f below %@", s - vo2, mark))
                         .font(.footnote)
-                        .foregroundStyle(vo2 >= 42.3 ? Color.green : Color.orange)
+                        .foregroundStyle(vo2 >= s ? Color.green : Color.orange)
                 } else {
                     Text("Not enough stages for a score. See your iPhone.")
                         .multilineTextAlignment(.center)

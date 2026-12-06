@@ -12,6 +12,7 @@ final class WatchModel: NSObject, ObservableObject {
     @Published var phoneReady = false
     @Published var maxHR = 0
     @Published var stopHR = 0
+    @Published var standard = 42.3
     @Published var stageLabel = "Get ready"
     @Published var lastRecorded = ""
     @Published var vo2: Double?
@@ -83,6 +84,7 @@ final class WatchModel: NSObject, ObservableObject {
         WKInterfaceDevice.current().play(.stop)
         send(["type": "stop"], reply: { [weak self] r in
             guard let self else { return }
+            if let s = r["standard"] as? Double, s > 0 { self.standard = s }
             if let vo2 = r["vo2"] as? Double {
                 self.vo2 = vo2
                 self.stoppedAtThreshold = false
@@ -169,6 +171,7 @@ final class WatchModel: NSObject, ObservableObject {
         case "result":
             guard phase == .running else { return }
             vo2 = m["vo2"] as? Double
+            if let s = m["standard"] as? Double, s > 0 { standard = s }
             stoppedAtThreshold = (m["reason"] as? String) == "threshold"
             phase = .finished
             WKInterfaceDevice.current().play(.stop)
@@ -182,6 +185,7 @@ final class WatchModel: NSObject, ObservableObject {
         phoneReady = c["ready"] as? Bool ?? false
         maxHR = c["maxHR"] as? Int ?? 0
         stopHR = c["stopHR"] as? Int ?? 0
+        if let s = c["standard"] as? Double, s > 0 { standard = s }
     }
 }
 

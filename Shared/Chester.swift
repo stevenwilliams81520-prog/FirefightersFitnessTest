@@ -17,13 +17,49 @@ enum StepHeight: Int, CaseIterable, Identifiable {
     }
 }
 
+/// How the age-predicted maximum heart rate is worked out.
+enum MaxHRFormula: String, CaseIterable, Identifiable {
+    case classic          // 220 − age
+    case tanaka           // 208 − 0.7 × age
+    case tanakaOver40     // 220 − age up to 39, Tanaka from 40
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .classic: return "220 − age"
+        case .tanaka: return "Tanaka (208 − 0.7 × age)"
+        case .tanakaOver40: return "Tanaka from age 40"
+        }
+    }
+
+    var detail: String {
+        switch self {
+        case .classic: return "The original Chester Step Test formula."
+        case .tanaka: return "Tanaka formula for everyone."
+        case .tanakaOver40: return "220 − age under 40, Tanaka (208 − 0.7 × age) from 40."
+        }
+    }
+
+    func maxHR(age: Int) -> Int {
+        let tanaka = Int((208 - 0.7 * Double(age)).rounded())
+        switch self {
+        case .classic: return 220 - age
+        case .tanaka: return tanaka
+        case .tanakaOver40: return age >= 40 ? tanaka : 220 - age
+        }
+    }
+}
+
 enum Chester {
     static let stepRates = [15, 20, 25, 30, 35]   // steps per minute, stages 1–5
     static let stageSeconds: Double = 120
-    static let standard = 42.3                    // UK firefighter fitness standard, ml/kg/min
+    static let defaultStandard = 42.3             // common UK firefighter standard, ml/kg/min
 
-    static func maxHR(age: Int) -> Int { 220 - age }
-    static func stopHR(age: Int) -> Int { Int((Double(maxHR(age: age)) * 0.8).rounded()) }
+    static func maxHR(age: Int, formula: MaxHRFormula = .classic) -> Int { formula.maxHR(age: age) }
+    static func stopHR(age: Int, formula: MaxHRFormula = .classic) -> Int {
+        Int((Double(maxHR(age: age, formula: formula)) * 0.8).rounded())
+    }
 
     struct Result: Equatable {
         var vo2max: Double
@@ -34,7 +70,8 @@ enum Chester {
     }
 
     /// Line of best fit through (oxygen cost, heart rate), extended to age-predicted max heart rate.
-    static func estimate(age: Int, height: StepHeight, stageHR: [Int?]) -> Result? {
+    static func estimate(age: Int, height: StepHeight, stageHR: [Int?],
+                         formula: MaxHRFormula = .classic) -> Result? {
         let costs = height.costs
         var pts: [(x: Double, y: Double)] = []
         for i in 0..<min(5, stageHR.count) {
@@ -54,7 +91,7 @@ enum Chester {
         let slope = sxy / sxx
         guard slope > 0 else { return nil }
         let intercept = my - slope * mx
-        let vo2 = (Double(maxHR(age: age)) - intercept) / slope
+        let vo2 = (Double(maxHR(age: age, formula: formula)) - intercept) / slope
         let r2 = syy > 0 ? (sxy * sxy) / (sxx * syy) : 1
         return Result(vo2max: vo2, slope: slope, intercept: intercept, pointsUsed: pts.count, r2: r2)
     }

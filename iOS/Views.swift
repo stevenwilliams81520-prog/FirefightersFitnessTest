@@ -55,6 +55,23 @@ struct SetupView: View {
                 }
             }
 
+            Section {
+                Picker("Max heart rate formula", selection: $engine.formula) {
+                    ForEach(MaxHRFormula.allCases) { Text($0.title).tag($0) }
+                }
+                LabeledContent("Pass mark (VO₂max)") {
+                    HStack(spacing: 4) {
+                        DecimalField(placeholder: "42.3", value: $engine.standard)
+                            .frame(maxWidth: 80)
+                        Text("ml/kg/min").foregroundStyle(.secondary)
+                    }
+                }
+            } header: {
+                Text("Your service's standard")
+            } footer: {
+                Text("\(engine.formula.detail) Set the pass mark your service uses, for example 42 or 42.3. Your result shows whether you've met it.")
+            }
+
             if let notice = engine.notice {
                 Section { Text(notice).foregroundStyle(.red) }
             }
@@ -231,14 +248,17 @@ struct ResultView: View {
                                 .monospacedDigit()
                             Text("ml/kg/min").foregroundStyle(.secondary)
                         }
-                        if r.vo2max >= Chester.standard {
-                            Label("Meets the 42.3 standard", systemImage: "checkmark.seal.fill")
+                        let mark = formatStandard(engine.standard)
+                        if r.vo2max >= engine.standard {
+                            Label("Pass: meets your \(mark) standard", systemImage: "checkmark.seal.fill")
                                 .foregroundStyle(.green)
                         } else {
-                            Label(String(format: "%.1f below the 42.3 standard", Chester.standard - r.vo2max),
+                            Label(String(format: "%.1f below your %@ standard", engine.standard - r.vo2max, mark),
                                   systemImage: "exclamationmark.triangle.fill")
                                 .foregroundStyle(.orange)
                         }
+                        Text("Max heart rate: \(engine.formula.title)")
+                            .font(.footnote).foregroundStyle(.secondary)
                         if r.pointsUsed < 3 {
                             Text("Based on \(r.pointsUsed) stages. Three or more give a more reliable estimate.")
                                 .font(.footnote).foregroundStyle(.secondary)
@@ -259,7 +279,7 @@ struct ResultView: View {
             if let r = engine.result, let maxHR = engine.maxHR, let stopHR = engine.stopHR {
                 Section {
                     ResultChart(costs: engine.height.costs, hrs: engine.stageHR, result: r,
-                                maxHR: Double(maxHR), stopHR: Double(stopHR))
+                                maxHR: Double(maxHR), stopHR: Double(stopHR), standard: engine.standard)
                         .frame(height: 260)
                         .padding(.vertical, 8)
                 }
@@ -330,6 +350,7 @@ struct ResultChart: View {
     let result: Chester.Result
     let maxHR: Double
     let stopHR: Double
+    let standard: Double
 
     private var points: [(x: Double, y: Double)] {
         (0..<5).compactMap { i in hrs[i].map { (x: costs[i], y: Double($0)) } }
@@ -346,7 +367,7 @@ struct ResultChart: View {
             RuleMark(y: .value("80%", stopHR))
                 .foregroundStyle(.orange)
                 .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
-            RuleMark(x: .value("Standard", Chester.standard))
+            RuleMark(x: .value("Standard", standard))
                 .foregroundStyle(.green)
                 .lineStyle(StrokeStyle(lineWidth: 1.5, dash: [2, 4]))
             LineMark(x: .value("Oxygen cost", x0),
@@ -377,6 +398,31 @@ struct ResultChart: View {
 
 /// A number box that keeps what you type, even while the test screen updates
 /// ten times a second, and saves each digit straight away.
+/// "42" for whole numbers, "42.3" otherwise.
+func formatStandard(_ v: Double) -> String {
+    v.rounded() == v ? String(Int(v)) : String(format: "%.1f", v)
+}
+
+/// Decimal entry (e.g. a VO₂max pass mark) that keeps what you type.
+struct DecimalField: View {
+    let placeholder: String
+    @Binding var value: Double
+    @State private var text = ""
+
+    var body: some View {
+        TextField(placeholder, text: $text)
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.trailing)
+            .onAppear { text = formatStandard(value) }
+            .onChange(of: text) { _, new in
+                let cleaned = String(new.replacingOccurrences(of: ",", with: ".")
+                    .filter { $0.isNumber || $0 == "." }.prefix(5))
+                if cleaned != new { text = cleaned; return }
+                if let v = Double(cleaned), v >= 10, v <= 90, v != value { value = v }
+            }
+    }
+}
+
 struct NumberField: View {
     let placeholder: String
     @Binding var value: Int?
