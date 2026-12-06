@@ -47,7 +47,7 @@ struct SetupView: View {
                     NumberField(placeholder: "Years", value: $engine.age)
                 }
                 Picker("Step height", selection: $engine.height) {
-                    ForEach(StepHeight.allCases) { Text("\($0.rawValue) cm").tag($0) }
+                    ForEach(StepHeight.allCases) { Text($0 == .cm30 ? "30 cm (recommended)" : "\($0.rawValue) cm").tag($0) }
                 }
                 if let maxHR = engine.maxHR, let stopHR = engine.stopHR {
                     LabeledContent("Max heart rate", value: "\(maxHR) bpm")
@@ -69,7 +69,7 @@ struct SetupView: View {
             } header: {
                 Text("Your service's standard")
             } footer: {
-                Text("\(engine.formula.detail) Set the pass mark your service uses, for example 42 or 42.3. Your result shows whether you've met it.")
+                Text("\(engine.formula.detail)\(engine.age.map { " " + engine.formula.explain(age: $0) } ?? "") The fire service pass mark is 42.3 by default. Change it if your service uses a different one.")
             }
 
             if let notice = engine.notice {

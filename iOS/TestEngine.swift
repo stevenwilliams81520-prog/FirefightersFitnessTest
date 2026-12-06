@@ -66,7 +66,7 @@ final class TestEngine: NSObject, ObservableObject {
         let savedAge = d.integer(forKey: "age")
         age = savedAge > 0 ? savedAge : nil
         height = StepHeight(rawValue: d.integer(forKey: "height")) ?? .cm30
-        formula = MaxHRFormula(rawValue: d.string(forKey: "formula") ?? "") ?? .classic
+        formula = MaxHRFormula(rawValue: d.string(forKey: "formula") ?? "") ?? .tanakaOver40
         let savedStandard = d.double(forKey: "standard")
         standard = savedStandard > 0 ? savedStandard : Chester.defaultStandard
         super.init()

@@ -19,9 +19,9 @@ enum StepHeight: Int, CaseIterable, Identifiable {
 
 /// How the age-predicted maximum heart rate is worked out.
 enum MaxHRFormula: String, CaseIterable, Identifiable {
+    case tanakaOver40     // default: 220 − age up to 39, Tanaka from 40
     case classic          // 220 − age
     case tanaka           // 208 − 0.7 × age
-    case tanakaOver40     // 220 − age up to 39, Tanaka from 40
 
     var id: String { rawValue }
 
@@ -29,15 +29,24 @@ enum MaxHRFormula: String, CaseIterable, Identifiable {
         switch self {
         case .classic: return "220 − age"
         case .tanaka: return "Tanaka (208 − 0.7 × age)"
-        case .tanakaOver40: return "Tanaka from age 40"
+        case .tanakaOver40: return "Automatic by age"
         }
+    }
+
+    /// Plain-English line saying which formula applies at this age.
+    func explain(age: Int) -> String {
+        let usesTanaka = self == .tanaka || (self == .tanakaOver40 && age >= 40)
+        if usesTanaka {
+            return "Age \(age): Tanaka, 208 − 0.7 × \(age) = \(maxHR(age: age)) bpm."
+        }
+        return "Age \(age): 220 − \(age) = \(maxHR(age: age)) bpm."
     }
 
     var detail: String {
         switch self {
-        case .classic: return "The original Chester Step Test formula."
-        case .tanaka: return "Tanaka formula for everyone."
-        case .tanakaOver40: return "220 − age under 40, Tanaka (208 − 0.7 × age) from 40."
+        case .classic: return "220 − age at every age."
+        case .tanaka: return "Tanaka (208 − 0.7 × age) at every age."
+        case .tanakaOver40: return "Under 40 uses 220 − age. From 40 uses Tanaka (208 − 0.7 × age). This switches automatically from your age."
         }
     }
 
