@@ -46,3 +46,23 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+
+  firefighters-fitness-test-android:
+    name: Firefighters Fitness Test (Android)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      android_signing:
+        - fft_upload
+      java: 17
+    scripts:
+      - name: Build Android app
+        working_directory: android
+        script: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleRelease 2>&1 | tee /tmp/gradle.log \
+          || { echo "===== ERRORS ====="; grep -E "^e: |error:|What went wrong" -A3 /tmp/gradle.log | head -60; exit 1; }
+    artifacts:
+      - android/app/build/outputs/bundle/release/*.aab
+      - android/app/build/outputs/apk/release/*.apk
