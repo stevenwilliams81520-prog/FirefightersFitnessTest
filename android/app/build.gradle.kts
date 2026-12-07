@@ -3,9 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// AdMob IDs. These are Google's test IDs until the real Android ones are added.
-val admobAppId = "ca-app-pub-3940256099942544~3347511713"
-val admobBannerId = "ca-app-pub-3940256099942544/9214589741"
+// AdMob IDs (Firefighters Fitness Test, Android).
+val admobAppId = "ca-app-pub-3118245182829166~4179353818"
+val admobBannerId = "ca-app-pub-3118245182829166/6980389935"
 
 android {
     namespace = "com.stevenwilliams.firefightersfitnesstest"
