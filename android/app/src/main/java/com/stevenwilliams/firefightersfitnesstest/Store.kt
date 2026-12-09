@@ -34,6 +34,7 @@ class Store(context: Context, private val onChange: () -> Unit) {
     private val client: BillingClient = BillingClient.newBuilder(context.applicationContext)
         .setListener { result, purchases -> ui { onPurchases(result, purchases) } }
         .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+        .enableAutoServiceReconnection()
         .build()
 
     fun connect() {
@@ -60,7 +61,8 @@ class Store(context: Context, private val onChange: () -> Unit) {
                 )
             )
             .build()
-        client.queryProductDetailsAsync(params) { _, list ->
+        client.queryProductDetailsAsync(params) { _, result ->
+            val list = result.productDetailsList
             ui {
                 details = list.firstOrNull { it.productId == PRODUCT_ID }
                 price = details?.oneTimePurchaseOfferDetails?.formattedPrice
